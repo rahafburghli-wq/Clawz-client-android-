@@ -74,7 +74,9 @@ public final class ClawzBridge {
     /** Forward Android touch events from the host view. Returns true only when Clawz consumes them. */
     public static boolean onTouch(MotionEvent event) {
         if (!loaded || event == null) return false;
-        int index = Math.max(0, Math.min(event.getActionIndex(), event.getPointerCount() - 1));
+        int pointerCount = event.getPointerCount();
+        if (pointerCount <= 0) return false;
+        int index = Math.max(0, Math.min(event.getActionIndex(), pointerCount - 1));
         return nativeOnTouch(event.getActionMasked(), event.getPointerId(index),
                 event.getX(index), event.getY(index));
     }
