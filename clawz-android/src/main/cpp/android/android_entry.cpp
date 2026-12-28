@@ -86,8 +86,8 @@ extern "C" JNIEXPORT void JNICALL Java_dev_clawz_android_ClawzBridge_nativeOnFra
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_dev_clawz_android_ClawzBridge_nativeOnTouch(JNIEnv*, jclass, jint a, jint id, jfloat x, jfloat y) {
     if (!ready.load()) return JNI_FALSE;
-    input.pushTouch(a, id, x, y); std::lock_guard<std::mutex> guard(mutex);
-    return config.config().menuOpen ? JNI_TRUE : JNI_FALSE;
+    input.pushTouch(a, id, x, y);
+    return JNI_FALSE; // No overlay UI exists yet, so never consume Minecraft touch input.
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_dev_clawz_android_ClawzBridge_nativeOnKey(JNIEnv*, jclass, jint key, jboolean down, jboolean repeat) {
     if (!ready.load()) return JNI_FALSE;
@@ -95,5 +95,5 @@ extern "C" JNIEXPORT jboolean JNICALL Java_dev_clawz_android_ClawzBridge_nativeO
     if (down == JNI_TRUE && repeat == JNI_FALSE && key == config.config().menuKeyCode) {
         config.config().menuOpen = !config.config().menuOpen; (void)config.save(); return JNI_TRUE;
     }
-    return config.config().menuOpen ? JNI_TRUE : JNI_FALSE;
+    return JNI_FALSE; // Until the menu is drawn, keep normal game key input intact.
 }
