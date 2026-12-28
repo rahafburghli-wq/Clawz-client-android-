@@ -31,6 +31,11 @@ jobs:
           gradle-version: '8.9'
       - name: Install Android toolchain
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Test portable C++ core
+        run: |
+          cmake -S clawz-android/src/main/cpp -B build-core
+          cmake --build build-core --parallel 2
+          ctest --test-dir build-core --output-on-failure
       - name: Build ARM64 AAR
         run: gradle :clawz-android:assembleRelease
       - name: Upload AAR

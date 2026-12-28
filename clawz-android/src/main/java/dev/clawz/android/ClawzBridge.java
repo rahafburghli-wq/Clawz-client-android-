@@ -26,6 +26,8 @@ public final class ClawzBridge {
             }
         }
 
+        Context appContext = context.getApplicationContext();
+        if (appContext != null) context = appContext;
         File data = new File(context.getFilesDir(), "clawz");
         if (!data.exists() && !data.mkdirs()) return false;
         String abi = Build.SUPPORTED_ABIS.length == 0 ? "unknown" : Build.SUPPORTED_ABIS[0];
@@ -50,6 +52,10 @@ public final class ClawzBridge {
 
     public static String featureCategory(int index) {
         return loaded ? nativeFeatureCategory(index) : "";
+    }
+
+    public static String featureNote(int index) {
+        return loaded ? nativeFeatureNote(index) : "Android engine adapter unavailable";
     }
 
     /** Returns a stable status string; current Android engine work is intentionally marked pending. */
@@ -91,6 +97,7 @@ public final class ClawzBridge {
     private static native int nativeFeatureCount();
     private static native String nativeFeatureName(int index);
     private static native String nativeFeatureCategory(int index);
+    private static native String nativeFeatureNote(int index);
     private static native String nativeFeatureStatus(int index);
     private static native boolean nativeSetFeatureEnabled(int index, boolean enabled);
     private static native void nativeSetMenuOpen(boolean open);

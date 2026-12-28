@@ -70,6 +70,10 @@ extern "C" JNIEXPORT jstring JNICALL Java_dev_clawz_android_ClawzBridge_nativeFe
     std::size_t n = 0; const auto* f = clawz::featureCatalog(n);
     return i < 0 || static_cast<std::size_t>(i) >= n ? toJni(e, "") : toJni(e, clawz::categoryName(f[i].category));
 }
+extern "C" JNIEXPORT jstring JNICALL Java_dev_clawz_android_ClawzBridge_nativeFeatureNote(JNIEnv* e, jclass, jint i) {
+    std::size_t n = 0; const auto* f = clawz::featureCatalog(n);
+    return i < 0 || static_cast<std::size_t>(i) >= n ? toJni(e, "") : toJni(e, std::string(f[i].sourceNote));
+}
 extern "C" JNIEXPORT jstring JNICALL Java_dev_clawz_android_ClawzBridge_nativeFeatureStatus(JNIEnv* e, jclass, jint i) {
     std::size_t n = 0; (void)clawz::featureCatalog(n);
     return toJni(e, i < 0 || static_cast<std::size_t>(i) >= n ? "invalid_index" : "waiting_for_android_engine_adapter");

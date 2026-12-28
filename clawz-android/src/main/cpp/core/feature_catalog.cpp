@@ -2,6 +2,7 @@
 
 namespace clawz {
 namespace {
+// Upstream GDK registry contains 51 modules; FEATURES.md prose says 47 but its table lists 51.
 constexpr FeatureDescriptor kFeatures[] = {
     {"Watermark", FeatureCategory::Hud, "UI-only candidate; Android overlay pending"},
     {"Module List", FeatureCategory::Hud, "UI-only candidate; Android overlay pending"},
