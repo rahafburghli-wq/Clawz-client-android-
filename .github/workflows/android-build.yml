@@ -6,6 +6,7 @@ on:
     branches: [android-source-port]
     paths:
       - '.clawz-bundle/**'
+      - 'scripts/**'
       - '.github/workflows/android-build.yml'
 
 permissions:
@@ -24,6 +25,8 @@ jobs:
           xz -t /tmp/clawz-port.tar.xz
           tar -xJf /tmp/clawz-port.tar.xz -C /tmp/clawz-port
           cp -a /tmp/clawz-port/. .
+      - name: Apply Android-specific source fixes
+        run: python3 scripts/apply_compile_fixes.py
       - name: Checkout exact Clawz 2.2.2 source and pinned submodules
         uses: actions/checkout@v4
         with:
