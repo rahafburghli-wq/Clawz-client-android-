@@ -38,6 +38,7 @@ bool EnsureRendererForCurrentContext() {
 }
 
 void DrawFrameInternal(int width, int height, float deltaSeconds) {
+    std::lock_guard<std::mutex> lock(g_mutex);
     if (!EnsureInitialized() || width <= 0 || height <= 0 || !EnsureRendererForCurrentContext()) return;
     const float dt = (deltaSeconds > 0.f && deltaSeconds < 1.f) ? deltaSeconds : 1.f / 60.f;
     ImGuiIO& io = ImGui::GetIO();
@@ -50,10 +51,7 @@ void DrawFrameInternal(int width, int height, float deltaSeconds) {
     ImGui::NewFrame();
     Menu::Draw();
     ImGui::Render();
-    glViewport(0, 0, width, height);
-    glEnable(GL_BLEND);
-    glBlendEquation(GL_FUNC_ADD);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    // Let the ImGui backend save and restore Bedrock's current GL state.
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     g_width = static_cast<uint32_t>(width);
     g_height = static_cast<uint32_t>(height);
@@ -68,6 +66,7 @@ attach_code = """void ClawzRenderForGame(int width, int height, float deltaSecon
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_clawz_android_ClawzRuntime_nativeAttachToGame(JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(g_mutex);
     if (!EnsureInitialized()) return JNI_FALSE;
     return GameHook::Attach() ? JNI_TRUE : JNI_FALSE;
 }
@@ -104,6 +103,50 @@ old_draw = """    if (!g_initialized || !g_glReady || width <= 0 || height <= 0)
     g_width = static_cast<uint32_t>(width); g_height = static_cast<uint32_t>(height);
 """
 replace_once(cpp, old_draw, "    DrawFrameInternal(width, height, deltaSeconds);\n", "shared frame draw path")
+# Serialize Java/UI input and menu-state calls with the EGL render callback.
+replace_once(cpp,
+    """Java_dev_clawz_android_ClawzRuntime_nativeToggleMenu(JNIEnv*, jclass) {
+    if (!g_initialized) return;""",
+    """Java_dev_clawz_android_ClawzRuntime_nativeToggleMenu(JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_initialized) return;""",
+    "serialize menu toggle with rendering")
+replace_once(cpp,
+    """Java_dev_clawz_android_ClawzRuntime_nativeIsMenuOpen(JNIEnv*, jclass) {
+    return Menu::IsOpen() ? JNI_TRUE : JNI_FALSE;""",
+    """Java_dev_clawz_android_ClawzRuntime_nativeIsMenuOpen(JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return Menu::IsOpen() ? JNI_TRUE : JNI_FALSE;""",
+    "serialize menu state reads with rendering")
+replace_once(cpp,
+    """Java_dev_clawz_android_ClawzRuntime_nativeOnTouch(JNIEnv*, jclass, jint action, jfloat x, jfloat y, jint pointerId) {
+    if (!g_initialized || !Menu::IsOpen() || pointerId != 0) return JNI_FALSE;""",
+    """Java_dev_clawz_android_ClawzRuntime_nativeOnTouch(JNIEnv*, jclass, jint action, jfloat x, jfloat y, jint pointerId) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_initialized || !Menu::IsOpen() || pointerId != 0) return JNI_FALSE;""",
+    "serialize touch input with rendering")
+replace_once(cpp,
+    """Java_dev_clawz_android_ClawzRuntime_nativeOnKey(JNIEnv*, jclass, jint keyCode, jint action, jint unicode) {
+    if (!g_initialized) return JNI_FALSE;""",
+    """Java_dev_clawz_android_ClawzRuntime_nativeOnKey(JNIEnv*, jclass, jint keyCode, jint action, jint unicode) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_initialized) return JNI_FALSE;""",
+    "serialize key input with rendering")
+replace_once(cpp,
+    """Java_dev_clawz_android_ClawzRuntime_nativeRecordGameTap(JNIEnv*, jclass, jint button) {
+    if (g_initialized && button >= 0 && button <= 1) Input::RecordClick(button);""",
+    """Java_dev_clawz_android_ClawzRuntime_nativeRecordGameTap(JNIEnv*, jclass, jint button) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_initialized && button >= 0 && button <= 1) Input::RecordClick(button);""",
+    "serialize click tracking with rendering")
+replace_once(cpp,
+    """Java_dev_clawz_android_ClawzRuntime_nativeSetInGame(JNIEnv*, jclass, jboolean inGame) {
+    if (g_initialized) { ClawzSetInGame(inGame == JNI_TRUE); State::gameCursorVisible = (inGame != JNI_TRUE) || State::open.load(); }""",
+    """Java_dev_clawz_android_ClawzRuntime_nativeSetInGame(JNIEnv*, jclass, jboolean inGame) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_initialized) { ClawzSetInGame(inGame == JNI_TRUE); State::gameCursorVisible = (inGame != JNI_TRUE) || State::open.load(); }""",
+    "serialize game-state updates with rendering")
+
 replace_once(cpp, "    g_unload = true;\n    Config::Save();\n",
              "    g_unload = true;\n    GameHook::Detach();\n    Config::Save();\n", "hook detach on shutdown")
 replace_once(cpp, "    g_glReady = false;\n    ImGui::DestroyContext();\n",
