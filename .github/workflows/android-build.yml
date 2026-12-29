@@ -35,6 +35,8 @@ jobs:
           fetch-depth: 1
       - name: Apply Android-specific source fixes
         run: python3 scripts/apply_compile_fixes.py
+      - name: Apply 1.26.70 ARM64 Bedrock EGL hook
+        run: python3 scripts/apply_bedrock_hook.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
